@@ -1,0 +1,21 @@
+#!/bin/sh
+# Upgrades a game made with an older release to this release's formats (D-41): engine/tools/migrate_project.py,
+# the same upgrade the Studio offers when it opens such a game. The changed files are copied to the game's
+# upgrade-backups/ first.
+. "$(dirname "$0")/scripts/common.sh"
+case "${1:-}" in
+   -h|--help)
+      echo "usage: ./migrate GAME [--check] [--no-backup]"
+      echo "GAME: the game's folder (GAME/reference/project.json), as ./build --game takes it."
+      echo "--check lists what would change and writes nothing (exit 3 when an upgrade is pending)."
+      echo "--no-backup skips the copies in GAME/upgrade-backups/ (a game under version control, say)."
+      exit 0
+      ;;
+   "")
+      echo "error: give the game's folder (try --help)" >&2
+      exit 2
+      ;;
+esac
+need_submodule engine tools/migrate_project.py
+py=$(check_python) || exit 1
+exec "$py" "$engine/tools/migrate_project.py" "$@"

@@ -5,6 +5,19 @@ calendar versions, `YYYY.MM.DD.MMMM` (the UTC date and the minutes since
 midnight); a release tags the umbrella, the engine and the toolkit with the
 same version.
 
+## 2026.12.28.1260
+
+- `./migrate GAME` (`migrate.cmd`) upgrades a game made with an older
+  release; `--check` only lists what would change. `./build --game` stops on
+  an outdated game and names the command.
+- `./bestiary-editor` opens the new bestiary editor on its own.
+- The release workflow compares each release with the previous one, adds the
+  changes to its notes, and stops when a changed format has no upgrade or
+  when the Studio's version is not the release's.
+
+The engine's and the toolkit's changes are in their own changelogs, linked
+below.
+
 ## 2026.10.31.1347: first public release
 
 - The engine and the toolkit as submodules, with launchers for every tool

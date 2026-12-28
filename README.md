@@ -66,10 +66,11 @@ Run them from anywhere; they find the submodules beside themselves.
 ./build [PRESET] [--test]  # the engine with a CMake preset (default desktop-debug), optionally its tests
 ./build PRESET --game DIR  # a game (DIR/reference/project.json, e.g. a New game) into DIR/build/PRESET/
 ./check                    # the engine's and the toolkit's static checks (principles, style, code maps)
+./migrate DIR [--check]    # upgrades a game made with an older release (the Studio offers it too)
 ```
 
 On Windows use `setup.cmd` (the PowerShell installer), `studio.cmd`,
-`map-editor.cmd`, ..., `build.cmd` (default preset `windows-debug`) and
+`map-editor.cmd`, ..., `build.cmd` (default preset `windows-debug`), `migrate.cmd` and
 `check.cmd` (the principle check needs Git Bash or MSYS2's `bash`). Build
 from the MSYS2 UCRT64 shell, which has the compilers.
 
