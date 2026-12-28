@@ -5,7 +5,7 @@ calendar versions, `YYYY.MM.DD.MMMM` (the UTC date and the minutes since
 midnight); a release tags the umbrella, the engine and the toolkit with the
 same version.
 
-## 2026.12.28.1260
+## 2026.12.28.1297
 
 - `./migrate GAME` (`migrate.cmd`) upgrades a game made with an older
   release; `--check` only lists what would change. `./build --game` stops on
