@@ -52,6 +52,15 @@ if not exist "%game%\reference\project.json" (
    echo error: %game% is not a game folder ^(it has no reference\project.json^) 1>&2
    exit /b 1
 )
+rem D-41: a game made with an older release is upgraded first (migrate.cmd); the compilers only read current formats.
+rem Exit 3 is migrate_project.py's "an upgrade is pending"; 0 is current; anything else is its own error.
+set "py=python"
+where py >nul 2>nul && set "py=py -3"
+if exist "%~dp0toolkit\.venv\Scripts\python.exe" set "py="%~dp0toolkit\.venv\Scripts\python.exe""
+%py% "%~dp0engine\tools\migrate_project.py" "%game%" --check >nul
+if errorlevel 4 goto upgrade_error
+if errorlevel 3 goto upgrade_pending
+if errorlevel 1 goto upgrade_error
 set "out=%game%\build\%preset%"
 rem A desktop build reuses the SDL2 source the engine's own build of the preset downloaded, if there is one.
 set "sdl2="
@@ -64,6 +73,12 @@ cmake --build "%out%" || goto failed
 popd
 echo built %game% in %out%
 exit /b 0
+:upgrade_pending
+echo error: %game% was made with an older release; upgrade it first: migrate.cmd "%game%" ^(or open it in the Studio^) 1>&2
+exit /b 1
+:upgrade_error
+%py% "%~dp0engine\tools\migrate_project.py" "%game%" --check 1>&2
+exit /b 1
 :no_games
 echo error: the %preset% preset builds no games; pick a windows, gba or dc preset 1>&2
 exit /b 2

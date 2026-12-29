@@ -67,6 +67,22 @@ if [ ! -f "$game/reference/project.json" ]; then
    echo "error: $game is not a game folder (it has no reference/project.json)" >&2
    exit 1
 fi
+# D-41: a game made with an older release is upgraded first (./migrate); the compilers only read current formats.
+# Exit 3 is migrate_project.py's "an upgrade is pending"; 0 is current; anything else is its own error.
+upgrade_pending=3
+py=$(check_python) || exit 1
+"$py" "$engine/tools/migrate_project.py" "$game" --check > /dev/null
+case $? in
+   0) ;;
+   "$upgrade_pending")
+      echo "error: $game was made with an older release; upgrade it first: ./migrate $game (or open it in the Studio)" >&2
+      exit 1
+      ;;
+   *)
+      "$py" "$engine/tools/migrate_project.py" "$game" --check >&2
+      exit 1
+      ;;
+esac
 if [ -n "${MSYSTEM:-}" ]; then
    game=$(cd "$game" && pwd -W) || exit 1   # MSYS2: C:/... for Windows' CMake, not /c/...
 else

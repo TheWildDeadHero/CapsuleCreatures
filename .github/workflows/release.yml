@@ -6,7 +6,8 @@
 # repositories, the submodules first).
 #
 #   version          checks the tag (.github/scripts/check_version_tag.py, the toolkit's own rule) and that the
-#                    engine and toolkit carry the same tag at the pinned commits; a malformed tag stops here
+#                    engine and toolkit carry the same tag at the pinned commits, and that the Studio is stamped with
+#                    it; a malformed tag stops here
 #   sample-gba       the samples' release ROMs (header, gbafix and D-5 cartridge size checked), in devkitPro's
 #                    devkitARM container
 #   sample-linux     the samples' Linux x86_64 programs, built in the manylinux_2_28 container (glibc 2.28, GCC from
@@ -17,7 +18,11 @@
 #                    notices (.github/scripts/copy_notices.sh; Windows adds winpthreads' COPYING);
 #                    .github/scripts/package_sample.py puts it together and checks what goes in.
 #   studio-bundles   RI's studio-bundles.yml: the prebuilt studio bundles (a failed bundle does not stop the draft)
-#   publish          creates the draft release (or updates the draft on a re-run) with every download and SHA256SUMS
+#   changes          D-41: what changed since the previous release (.github/scripts/release_changes.py: project
+#                    formats, engine headers, commits), worked out here rather than tracked between releases; fails
+#                    when a raised format has no upgrade step, so every release opens the previous release's games
+#   publish          creates the draft release (or updates the draft on a re-run) with every download and SHA256SUMS;
+#                    the notes end with the changes section
 #
 # A manual run (workflow_dispatch) builds everything from the chosen branch as a dry run: it checks the version
 # given, keeps the downloads as workflow artifacts and publishes nothing.
@@ -87,6 +92,23 @@ jobs:
            env:
               VERSION_TEXT: ${{ steps.mode.outputs.version }}
            run: python3 .github/scripts/check_version_tag.py "$VERSION_TEXT" --toolkit toolkit
+         # The Studio's own version: plugins' "requires" compare against it, so a release that forgot it would refuse
+         # plugins made for it (2026.10.31.1347 shipped with an older one).
+         - name: Check the Studio carries the version
+           env:
+              VERSION: ${{ steps.tag.outputs.version }}
+              DRY_RUN: ${{ steps.mode.outputs.dry_run }}
+           run: |
+              stamp=$(sed -n 's/^__calver__ = "\(.*\)"$/\1/p' toolkit/editor/capsule_studio/__init__.py)
+              echo "Studio: $stamp, release: $VERSION"
+              if [ "$stamp" != "$VERSION" ]; then
+                 if [ "$DRY_RUN" = true ]; then
+                    echo "::warning::the Studio's __calver__ is $stamp, not $VERSION (dry run: not enforced)"
+                 else
+                    echo "::error::the Studio's __calver__ is $stamp; set it to $VERSION before tagging"
+                    exit 1
+                 fi
+              fi
          - name: Check the submodules carry the tag at the pinned commits
            env:
               VERSION: ${{ steps.tag.outputs.version }}
@@ -300,6 +322,29 @@ jobs:
               path: dist/*.zip
               if-no-files-found: error
 
+   # D-41: the changes since the previous release, and the check that its games can be upgraded. A dry run checks
+   # too, so a missing upgrade step shows on the release-candidate branch before a tag is made.
+   changes:
+      needs: version
+      runs-on: ubuntu-24.04
+      env:
+         VERSION: ${{ needs.version.outputs.version }}
+      steps:
+         # Full history and tags: the previous release tag and the engine and toolkit commits it pins.
+         - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+           with:
+              submodules: true
+              fetch-depth: 0
+         - name: Changes since the previous release
+           run: python3 .github/scripts/release_changes.py --version "$VERSION" --check-steps --out dist/changes.md
+         - name: Show them
+           run: cat dist/changes.md >> "$GITHUB_STEP_SUMMARY"
+         - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a   # v7.0.1
+           with:
+              name: release-changes
+              path: dist/changes.md
+              if-no-files-found: error
+
    # RI's slot: the prebuilt studio bundles (inputs, outputs and artifact names: studio-bundles.yml).
    studio-bundles:
       needs: version
@@ -309,7 +354,7 @@ jobs:
          umbrella_sha: ${{ github.sha }}
 
    publish:
-      needs: [version, sample-gba, sample-linux, sample-desktop, studio-bundles]
+      needs: [version, sample-gba, sample-linux, sample-desktop, studio-bundles, changes]
       if: needs.version.outputs.dry_run == 'false'
       runs-on: ubuntu-24.04
       permissions:
@@ -332,6 +377,12 @@ jobs:
               pattern: studio-*
               path: dist
               merge-multiple: true
+         # outside dist/: the section goes into the notes, not among the downloads
+         - name: Changes section
+           uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c   # v8.0.1
+           with:
+              name: release-changes
+              path: ${{ runner.temp }}/changes
          - name: Checksums
            working-directory: dist
            run: |
@@ -340,11 +391,14 @@ jobs:
          - name: Draft release
            run: |
               # RV writes the notes as docs/releases/<version>.md; until then the draft says they are to come.
-              notes="docs/releases/$VERSION.md"
-              if [ ! -f "$notes" ]; then
-                 notes="$RUNNER_TEMP/notes.md"
+              notes="$RUNNER_TEMP/notes.md"
+              if [ -f "docs/releases/$VERSION.md" ]; then
+                 cp "docs/releases/$VERSION.md" "$notes"
+              else
                  echo "CapsuleCreatures $VERSION. Release notes to follow." > "$notes"
               fi
+              # D-41: the changes since the previous release (formats, engine headers, commits) close the notes.
+              { echo; cat "$RUNNER_TEMP/changes/changes.md"; } >> "$notes"
               # A re-run updates the existing draft instead of failing on the existing tag's release.
               if gh release view "$VERSION" > /dev/null 2>&1; then
                  gh release upload "$VERSION" dist/* --clobber

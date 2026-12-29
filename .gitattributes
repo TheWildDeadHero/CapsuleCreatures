@@ -15,6 +15,7 @@ encounter-editor text eol=lf
 event-editor     text eol=lf
 location-editor  text eol=lf
 map-editor       text eol=lf
+migrate          text eol=lf
 object-editor    text eol=lf
 project-settings text eol=lf
 scene-editor     text eol=lf
